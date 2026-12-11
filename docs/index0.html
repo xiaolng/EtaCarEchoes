@@ -1,0 +1,1009 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Echoes from Eta Carinae</title>
+
+    <link rel="stylesheet"
+          href="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.css">
+
+    <script src="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            color: #253044;
+        }
+
+        header {
+            padding: 18px 24px;
+            background: #202c3c;
+            color: white;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 500;
+        }
+
+        main {
+            display: flex;
+            gap: 16px;
+            padding: 16px;
+            width: 100%;
+            min-height: calc(100vh - 65px);
+        }
+
+        .panel {
+            background: white;
+            border: 1px solid #dce2e9;
+            border-radius: 8px;
+            overflow: hidden;
+            min-width: 0;
+        }
+
+        #sky-panel {
+            flex: 1.1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #chart-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 12px 16px;
+            border-bottom: 1px solid #e1e6ed;
+        }
+
+        .panel-header h2 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 600;
+        }
+
+        #aladin-lite-div {
+            width: 100%;
+            height: 650px;
+            min-height: 400px;
+        }
+
+        #chart-content {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        #lc-title {
+            margin: 0 0 6px;
+            font-size: 17px;
+        }
+
+        #lc-info {
+            color: #687589;
+            font-size: 12px;
+            margin-bottom: 8px;
+        }
+
+        #lc-chart {
+            position: relative;
+            width: 100%;
+            height: 560px;
+            min-height: 350px;
+        }
+
+        #lc-chart svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .chart-title {
+            font-size: 15px;
+            font-weight: bold;
+            fill: #253044;
+        }
+
+        .axis path,
+        .axis line {
+            stroke: #8491a3;
+        }
+
+        .axis text {
+            fill: #465469;
+            font-size: 11px;
+        }
+
+        .axis-label {
+            fill: #253044;
+            font-size: 12px;
+        }
+
+        .grid line {
+            stroke: #e5e9ef;
+            stroke-opacity: 0.9;
+        }
+
+        .grid path {
+            display: none;
+        }
+
+        .error-bar {
+            stroke: #6b7d93;
+            stroke-width: 1.2px;
+        }
+
+        .observation {
+            fill: #e34b4b;
+            stroke: white;
+            stroke-width: 1.2px;
+            cursor: pointer;
+            pointer-events: all;
+        }
+
+        .observation:hover {
+            fill: #ff9b35;
+        }
+
+        .zoom-layer {
+            fill: transparent;
+            pointer-events: all;
+            cursor: crosshair;
+        }
+
+        #lc-tooltip {
+            position: absolute;
+            display: none;
+            background: #252e3d;
+            border: 1px solid #69788e;
+            border-radius: 5px;
+            padding: 9px 12px;
+            color: white;
+            font-size: 12px;
+            pointer-events: none;
+            z-index: 10;
+            line-height: 1.6;
+            max-width: 240px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        #status {
+            padding: 10px 16px;
+            font-size: 12px;
+            color: #687589;
+            border-top: 1px solid #e1e6ed;
+        }
+
+        @media (max-width: 900px) {
+            main {
+                flex-direction: column;
+            }
+
+            #aladin-lite-div {
+                height: 500px;
+            }
+
+            #lc-chart {
+                height: 450px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>Echoes from Eta Carinae</h1>
+</header>
+
+<main>
+
+    <!-- Aladin sky viewer -->
+    <section id="sky-panel" class="panel">
+        <div class="panel-header">
+            <h2>Sky Viewer</h2>
+        </div>
+
+        <div id="aladin-lite-div"></div>
+
+        <div id="status">Loading astronomical data...</div>
+    </section>
+
+    <!-- Light curve chart -->
+    <section id="chart-panel" class="panel">
+        <div class="panel-header">
+            <h2>Photometric Light Curve</h2>
+        </div>
+
+        <div id="chart-content">
+            <h3 id="lc-title">Select an astronomical object</h3>
+            <div id="lc-info"></div>
+
+            <div id="lc-chart">
+                <div id="lc-tooltip"></div>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<script>
+
+    // --------------------------------------------------
+    // Global variables
+    // --------------------------------------------------
+
+    let aladin = null;
+    let catalog = null;
+
+    let lightCurves = new Map();
+    let astronomicalObjects = [];
+
+
+    // --------------------------------------------------
+    // Load photometry from CSV
+    // --------------------------------------------------
+
+    async function loadPhotometry() {
+
+        try {
+
+            const rows = await d3.csv('./df_lc.csv', d => ({
+                mjd: +d.mjd,
+                value: +d.muJyas2,
+                err: +d.muJyas2_err,
+                ra: +d.ra,
+                dec: +d.dec,
+                lc_id: d.lc_id.trim()
+            }));
+
+            const validRows = rows.filter(d =>
+                d.lc_id &&
+                Number.isFinite(d.mjd) &&
+                Number.isFinite(d.value) &&
+                Number.isFinite(d.err) &&
+                Number.isFinite(d.ra) &&
+                Number.isFinite(d.dec)
+            );
+
+            lightCurves = d3.group(
+                validRows,
+                d => d.lc_id
+            );
+
+            astronomicalObjects = Array.from(
+                d3.rollup(
+                    validRows,
+                    observations => {
+
+                        const first = observations[0];
+
+                        const coordinatesMatch = observations.every(d =>
+                            Math.abs(d.ra - first.ra) < 1e-7 &&
+                            Math.abs(d.dec - first.dec) < 1e-7
+                        );
+
+                        if (!coordinatesMatch) {
+                            console.warn(
+                                'Inconsistent coordinates for:',
+                                first.lc_id
+                            );
+                        }
+
+                        return {
+                            lc_id: first.lc_id,
+                            ra: first.ra,
+                            dec: first.dec
+                        };
+                    },
+                    d => d.lc_id
+                ).values()
+            );
+
+            document.getElementById('status').textContent =
+                `${astronomicalObjects.length} objects loaded; ` +
+                `${validRows.length} observations loaded.`;
+
+            return true;
+
+        } catch (error) {
+
+            console.error('CSV loading error:', error);
+
+            document.getElementById('status').textContent =
+                'Could not load photometry.csv. Check the file path and web server.';
+
+            return false;
+        }
+    }
+
+
+    // --------------------------------------------------
+    // Initialize Aladin Lite
+    // --------------------------------------------------
+
+    async function initializeAladin() {
+
+        try {
+
+            await A.init;
+
+            aladin = A.aladin('#aladin-lite-div', {
+                survey: 'P/DSS2/color',
+                target: '161.2625 -59.6844',
+                fov: 5,
+                showReticle: true,
+                showCooGrid: false,
+                showCooGridControl: true,
+                showSimbadPointerControl: true,
+                showFullscreenControl: true
+            });
+
+            return true;
+
+        } catch (error) {
+
+            console.error('Aladin initialization error:', error);
+
+            document.getElementById('status').textContent =
+                'Could not initialize Aladin Lite.';
+
+            return false;
+        }
+    }
+
+
+    // --------------------------------------------------
+    // Load FITS image overlays
+    // --------------------------------------------------
+
+    function loadFitsOverlay(aladin, fitsUrl, layerName) {
+
+        aladin.displayFITS(
+            fitsUrl,
+            {
+                colormap: 'grayscale',
+                stretch: 'asinh'
+            },
+            (ra, dec, fov, image) => {
+                console.log(`FITS loaded: ${layerName}`);
+            },
+            error => {
+                console.error(
+                    `FITS loading error (${layerName}):`,
+                    error
+                );
+            },
+            layerName
+        );
+    }
+
+
+    function addFitsOverlays() {
+
+        loadFitsOverlay(
+            aladin,
+            './ec0814.211101.1047631_ooi_g_v1_S5_190302.829174_ooi_g_v1_S5.diff.fits',
+            'field0814'
+        );
+
+        loadFitsOverlay(
+            aladin,
+            './ec0915.210220.966732_ooi_i_v1_N22_140329.296582_ooi_i_v1_N22.diff.fits',
+            'field54'
+        );
+
+        loadFitsOverlay(
+            aladin,
+            './ec0915.230226.1177499_ooi_i_v1_N26_150128.403910_ooi_i_v1_N26.diff.fits',
+            'field57'
+        );
+    }
+
+
+    // --------------------------------------------------
+    // Add CSV astronomical object markers
+    // --------------------------------------------------
+
+    function addAstronomicalMarkers() {
+
+        catalog = A.catalog({
+            name: 'Photometric Sources',
+            color: '#ff4545',
+            hoverColor: '#ffff00',
+            sourceSize: 12
+        });
+
+        const markers = astronomicalObjects.map(obj => {
+
+            const marker = A.marker(
+                obj.ra,
+                obj.dec,
+                {
+                    popupTitle: obj.lc_id,
+                    popupDesc:
+                        `RA: ${obj.ra}<br>` +
+                        `Dec: ${obj.dec}`
+                }
+            );
+
+            marker.data = {
+                lc_id: obj.lc_id
+            };
+
+            return marker;
+        });
+
+        aladin.addCatalog(catalog);
+        catalog.addSources(markers);
+    }
+
+
+    // --------------------------------------------------
+    // Add Eta Carinae marker
+    // --------------------------------------------------
+
+    function addEtaCarinaeMarker() {
+
+        const marker = A.marker(
+            161.264,
+            -59.684,
+            {
+                popupTitle: 'Eta Carinae',
+                popupDesc: 'A luminous blue variable star system.'
+            }
+        );
+
+        const etaCatalog = A.catalog({
+            name: 'Eta Carinae',
+            color: 'yellow',
+            sourceSize: 16
+        });
+
+        aladin.addCatalog(etaCatalog);
+        etaCatalog.addSources([marker]);
+    }
+
+
+    // --------------------------------------------------
+    // Aladin click events
+    // --------------------------------------------------
+
+    function registerAladinEvents() {
+
+        aladin.on('objectClicked', function(object) {
+
+            if (
+                object &&
+                object.data &&
+                object.data.lc_id
+            ) {
+                updateLightCurve(object.data.lc_id);
+            }
+        });
+    }
+
+
+    // --------------------------------------------------
+    // Update selected light curve
+    // --------------------------------------------------
+
+    function updateLightCurve(lcId) {
+
+        const data = lightCurves.get(lcId);
+
+        if (!data || data.length === 0) {
+            console.warn('No observations for:', lcId);
+            return;
+        }
+
+        const sortedData = [...data].sort(
+            (a, b) => a.mjd - b.mjd
+        );
+
+        document.getElementById('lc-title').textContent =
+            `Light Curve: ${lcId}`;
+
+        document.getElementById('lc-info').textContent =
+            `${sortedData.length} observations | ` +
+            `RA: ${sortedData[0].ra.toFixed(6)}° | ` +
+            `Dec: ${sortedData[0].dec.toFixed(6)}°`;
+
+        drawLightCurve(sortedData, lcId);
+    }
+
+
+    // --------------------------------------------------
+    // Position tooltip beside the observation point
+    // --------------------------------------------------
+
+    function positionTooltipNearPoint(
+        pointNode,
+        tooltip,
+        chartNode
+    ) {
+
+        const chartRect = chartNode.getBoundingClientRect();
+        const pointRect = pointNode.getBoundingClientRect();
+
+        const tooltipNode = tooltip.node();
+
+        const tooltipWidth = tooltipNode.offsetWidth;
+        const tooltipHeight = tooltipNode.offsetHeight;
+
+        const pointX =
+            pointRect.left + pointRect.width / 2 - chartRect.left;
+
+        const pointY =
+            pointRect.top + pointRect.height / 2 - chartRect.top;
+
+        const offset = 12;
+
+        let left = pointX + offset;
+        let top = pointY - tooltipHeight - offset;
+
+        if (left + tooltipWidth > chartRect.width) {
+            left = pointX - tooltipWidth - offset;
+        }
+
+        if (top < 0) {
+            top = pointY + offset;
+        }
+
+        left = Math.max(
+            0,
+            Math.min(left, chartRect.width - tooltipWidth)
+        );
+
+        top = Math.max(
+            0,
+            Math.min(top, chartRect.height - tooltipHeight)
+        );
+
+        tooltip
+            .style('left', `${left}px`)
+            .style('top', `${top}px`);
+    }
+
+
+    // --------------------------------------------------
+    // Draw D3 light curve
+    // --------------------------------------------------
+
+    function drawLightCurve(data, sourceName) {
+
+        const container = d3.select('#lc-chart');
+        const tooltip = d3.select('#lc-tooltip');
+
+        container.selectAll('svg').remove();
+
+        tooltip
+            .style('display', 'none')
+            .html('');
+
+        if (!data || data.length === 0) {
+
+            container.append('p')
+                .text('No photometry data available.');
+
+            return;
+        }
+
+        const containerNode = container.node();
+
+        const width =
+            containerNode.getBoundingClientRect().width;
+
+        const height =
+            containerNode.getBoundingClientRect().height;
+
+        const margin = {
+            top: 45,
+            right: 30,
+            bottom: 65,
+            left: 75
+        };
+
+        const innerWidth =
+            width - margin.left - margin.right;
+
+        const innerHeight =
+            height - margin.top - margin.bottom;
+
+        if (innerWidth <= 0 || innerHeight <= 0) {
+            return;
+        }
+
+        const svg = container.append('svg')
+            .attr('viewBox', `0 0 ${width} ${height}`)
+            .attr('preserveAspectRatio', 'none');
+
+        const clipId =
+            'chart-clip-' +
+            Math.random().toString(36).slice(2);
+
+        svg.append('defs')
+            .append('clipPath')
+            .attr('id', clipId)
+            .append('rect')
+            .attr('width', innerWidth)
+            .attr('height', innerHeight);
+
+        const g = svg.append('g')
+            .attr(
+                'transform',
+                `translate(${margin.left},${margin.top})`
+            );
+
+        // Clipped plotting content.
+        const plot = g.append('g')
+            .attr('clip-path', `url(#${clipId})`);
+
+
+        // X scale.
+        const x = d3.scaleLinear()
+            .domain(d3.extent(data, d => d.mjd))
+            .nice()
+            .range([0, innerWidth]);
+
+
+        // Y scale.
+        const minValue = d3.min(
+            data,
+            d => d.value - d.err
+        );
+
+        const maxValue = d3.max(
+            data,
+            d => d.value + d.err
+        );
+
+        const padding =
+            (maxValue - minValue) * 0.1 || 0.1;
+
+        const y = d3.scaleLinear()
+            .domain([
+                minValue - padding,
+                maxValue + padding
+            ])
+            .nice()
+            .range([innerHeight, 0]);
+
+
+        // Chart title.
+        svg.append('text')
+            .attr('class', 'chart-title')
+            .attr('x', width / 2)
+            .attr('y', 22)
+            .attr('text-anchor', 'middle')
+            .text(sourceName);
+
+
+        // Grid.
+        const grid = plot.append('g')
+            .attr('class', 'grid')
+            .call(
+                d3.axisLeft(y)
+                    .ticks(8)
+                    .tickSize(-innerWidth)
+                    .tickFormat('')
+            );
+
+
+        // X axis.
+        const xAxis = g.append('g')
+            .attr('class', 'axis')
+            .attr(
+                'transform',
+                `translate(0,${innerHeight})`
+            )
+            .call(d3.axisBottom(x).ticks(7));
+
+
+        // Y axis.
+        const yAxis = g.append('g')
+            .attr('class', 'axis')
+            .call(d3.axisLeft(y).ticks(8));
+
+
+        // X axis label.
+        svg.append('text')
+            .attr('class', 'axis-label')
+            .attr('x', margin.left + innerWidth / 2)
+            .attr('y', height - 12)
+            .attr('text-anchor', 'middle')
+            .text('Modified Julian Date (MJD)');
+
+
+        // Y axis label.
+        svg.append('text')
+            .attr('class', 'axis-label')
+            .attr('transform', 'rotate(-90)')
+            .attr('x', -(margin.top + innerHeight / 2))
+            .attr('y', 20)
+            .attr('text-anchor', 'middle')
+            .text('muJyas2');
+
+
+        // --------------------------------------------------
+        // Error bars
+        // --------------------------------------------------
+
+        const errorBars = plot.selectAll('.error-bar-group')
+            .data(data)
+            .enter()
+            .append('g')
+            .attr('class', 'error-bar-group');
+
+
+        errorBars.append('line')
+            .attr('class', 'error-bar error-vertical')
+            .attr('x1', d => x(d.mjd))
+            .attr('x2', d => x(d.mjd))
+            .attr('y1', d => y(d.value - d.err))
+            .attr('y2', d => y(d.value + d.err));
+
+
+        errorBars.append('line')
+            .attr('class', 'error-bar error-lower')
+            .attr('x1', d => x(d.mjd) - 4)
+            .attr('x2', d => x(d.mjd) + 4)
+            .attr('y1', d => y(d.value - d.err))
+            .attr('y2', d => y(d.value - d.err));
+
+
+        errorBars.append('line')
+            .attr('class', 'error-bar error-upper')
+            .attr('x1', d => x(d.mjd) - 4)
+            .attr('x2', d => x(d.mjd) + 4)
+            .attr('y1', d => y(d.value + d.err))
+            .attr('y2', d => y(d.value + d.err));
+
+
+        // --------------------------------------------------
+        // Observation points and tooltips
+        // --------------------------------------------------
+
+        const points = plot.selectAll('.observation')
+            .data(data)
+            .enter()
+            .append('circle')
+            .attr('class', 'observation')
+            .attr('cx', d => x(d.mjd))
+            .attr('cy', d => y(d.value))
+            .attr('r', 5)
+
+            .on('mouseover', function(event, d) {
+
+                d3.select(this).attr('r', 8);
+
+                tooltip
+                    .style('display', 'block')
+                    .html('');
+
+                tooltip.append('strong')
+                    .text(sourceName);
+
+                tooltip.append('br');
+
+                tooltip.append('span')
+                    .text(`MJD: ${d.mjd}`);
+
+                tooltip.append('br');
+
+                tooltip.append('span')
+                    .text(`Value: ${d.value}`);
+
+                tooltip.append('br');
+
+                tooltip.append('span')
+                    .text(`Error: ±${d.err}`);
+
+                positionTooltipNearPoint(
+                    this,
+                    tooltip,
+                    container
+                );
+            })
+
+            .on('mousemove', function() {
+
+                positionTooltipNearPoint(
+                    this,
+                    tooltip,
+                    container
+                );
+            })
+
+            .on('mouseout', function() {
+
+                d3.select(this).attr('r', 5);
+
+                tooltip.style('display', 'none');
+            });
+
+
+        // --------------------------------------------------
+        // Zoom and pan
+        // --------------------------------------------------
+
+        function zoomed(event) {
+
+            const transform = event.transform;
+
+            const newX = transform.rescaleX(x);
+            const newY = transform.rescaleY(y);
+
+
+            // Update axes.
+            xAxis.call(
+                d3.axisBottom(newX).ticks(7)
+            );
+
+            yAxis.call(
+                d3.axisLeft(newY).ticks(8)
+            );
+
+
+            // Update grid.
+            grid.call(
+                d3.axisLeft(newY)
+                    .ticks(8)
+                    .tickSize(-innerWidth)
+                    .tickFormat('')
+            );
+
+
+            // Update vertical error bars.
+            errorBars.select('.error-vertical')
+                .attr('x1', d => newX(d.mjd))
+                .attr('x2', d => newX(d.mjd))
+                .attr('y1', d => newY(d.value - d.err))
+                .attr('y2', d => newY(d.value + d.err));
+
+
+            // Update lower error caps.
+            errorBars.select('.error-lower')
+                .attr('x1', d => newX(d.mjd) - 4)
+                .attr('x2', d => newX(d.mjd) + 4)
+                .attr('y1', d => newY(d.value - d.err))
+                .attr('y2', d => newY(d.value - d.err));
+
+
+            // Update upper error caps.
+            errorBars.select('.error-upper')
+                .attr('x1', d => newX(d.mjd) - 4)
+                .attr('x2', d => newX(d.mjd) + 4)
+                .attr('y1', d => newY(d.value + d.err))
+                .attr('y2', d => newY(d.value + d.err));
+
+
+            // Update observation points.
+            points
+                .attr('cx', d => newX(d.mjd))
+                .attr('cy', d => newY(d.value));
+        }
+
+
+        const zoom = d3.zoom()
+            .scaleExtent([1, 50])
+            .extent([
+                [0, 0],
+                [innerWidth, innerHeight]
+            ])
+            .translateExtent([
+                [-innerWidth * 2, -innerHeight * 2],
+                [innerWidth * 3, innerHeight * 3]
+            ])
+            .on('zoom', zoomed);
+
+
+        // Transparent rectangle covering the entire plot.
+        // It receives wheel and drag events even in empty areas.
+        const zoomLayer = g.append('rect')
+            .attr('class', 'zoom-layer')
+            .attr('width', innerWidth)
+            .attr('height', innerHeight)
+            .attr('fill', 'transparent')
+            .style('pointer-events', 'all')
+            .style('cursor', 'crosshair');
+
+
+        // Attach zoom to the plot-wide interaction layer.
+        zoomLayer.call(zoom);
+
+
+        // Keep points above the zoom layer so their
+        // hover and tooltip events continue to work.
+        points.raise();
+
+
+        // Disable default double-click zoom.
+        zoomLayer.on('dblclick.zoom', null);
+
+
+        // Double-click to reset zoom and pan.
+        zoomLayer.on('dblclick', function() {
+
+            zoomLayer.transition()
+                .duration(300)
+                .call(
+                    zoom.transform,
+                    d3.zoomIdentity
+                );
+        });
+
+    }
+
+
+    // --------------------------------------------------
+    // Redraw chart when window is resized
+    // --------------------------------------------------
+
+    window.addEventListener('resize', function() {
+
+        const selectedId = document.getElementById('lc-title')
+            .textContent
+            .replace('Light Curve: ', '');
+
+        const data = lightCurves.get(selectedId);
+
+        if (data) {
+            drawLightCurve(data, selectedId);
+        }
+    });
+
+
+    // --------------------------------------------------
+    // Main initialization
+    // --------------------------------------------------
+
+    async function main() {
+
+        const csvLoaded = await loadPhotometry();
+
+        if (!csvLoaded) {
+            return;
+        }
+
+        const aladinReady = await initializeAladin();
+
+        if (!aladinReady) {
+            return;
+        }
+
+        addFitsOverlays();
+
+        addAstronomicalMarkers();
+
+        addEtaCarinaeMarker();
+
+        registerAladinEvents();
+
+        if (astronomicalObjects.length > 0) {
+            updateLightCurve(
+                astronomicalObjects[0].lc_id
+            );
+        }
+    }
+
+    main();
+
+</script>
+
+</body>
+</html>
