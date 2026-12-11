@@ -1,0 +1,51 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+    <title>Echoes from Eta Carinae</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+        }
+
+        h2 {
+            padding: 10px 20px;
+        }
+
+        #aladin-lite-div {
+            width: 100%;
+            height: 700px;
+        }
+    </style>
+</head>
+
+<body>
+    <h2>Echoes from Eta Carinae</h2>
+
+    <div id="aladin-lite-div"></div>
+
+    <script src="https://aladin.cds.unistra.fr/AladinLite/api/v3/latest/aladin.js"></script>
+
+    <script>
+        let aladin;
+
+        A.init.then(() => {
+            aladin = A.aladin('#aladin-lite-div', {
+                survey: 'P/DSS2/color',
+                target: 'M 31',
+                fov: 5,
+                showReticle: true,
+                showCooGrid: false,
+                showCooGridControl: true,
+                showSimbadPointerControl: true,
+                showFullscreenControl: true
+            });
+        });
+    </script>
+</body>
+</html>
