@@ -1,0 +1,1094 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Eta Carinae 3D Scientific Visualization</title>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<style>
+
+body {
+    margin: 0;
+    overflow: hidden;
+    background: #101827;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+}
+
+#info {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    color: white;
+    background: rgba(0,0,0,0.75);
+    padding: 15px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.7;
+    z-index: 10;
+    min-width: 220px;
+}
+
+#info strong {
+    font-size: 15px;
+}
+
+#status {
+    color: #80d8ff;
+}
+
+#controls {
+    position: absolute;
+    top: 15px;
+    right: 15px;
+    color: white;
+    background: rgba(0,0,0,0.78);
+    padding: 15px;
+    border-radius: 8px;
+    z-index: 10;
+    font-size: 13px;
+    width: 230px;
+    max-height: calc(100vh - 60px);
+    overflow-y: auto;
+}
+
+#controls label {
+    display: block;
+    margin-top: 10px;
+}
+
+#controls input[type="range"] {
+    width: 100%;
+}
+
+#controls hr {
+    border: 0;
+    border-top: 1px solid #56616e;
+    margin: 15px 0;
+}
+
+button {
+    margin-top: 10px;
+    padding: 7px 10px;
+    cursor: pointer;
+    border: 0;
+    border-radius: 4px;
+}
+
+button:hover {
+    background: #bcdfff;
+}
+
+.value {
+    color: #80d8ff;
+    float: right;
+}
+
+</style>
+</head>
+
+<body>
+
+
+<!-- =========================================
+     INFORMATION PANEL
+========================================= -->
+
+<div id="info">
+
+    <strong>Eta Carinae</strong><br>
+    Homunculus Nebula<br><br>
+
+    Origin: Eta Carinae model center<br>
+    +Z: Toward Earth<br>
+    XY: Plane of sky<br><br>
+
+    <span id="status">Loading ESO OBJ model...</span>
+
+</div>
+
+
+<!-- =========================================
+     CONTROL PANEL
+========================================= -->
+
+<div id="controls">
+
+    <strong>Scene Controls</strong>
+
+    <label for="modelSizeSlider">
+        Eta Carinae model size
+        <span class="value" id="modelSizeValue">6.0</span>
+    </label>
+
+    <input
+        type="range"
+        id="modelSizeSlider"
+        min="1"
+        max="12"
+        step="0.1"
+        value="6"
+        aria-label="Eta Carinae model size in scene units"
+    >
+
+    <label>
+        <input type="checkbox" id="showModel" checked>
+        Show Eta Carinae model
+    </label>
+
+    <label>
+        <input type="checkbox" id="showParabola" checked>
+        Show parabolic surface
+    </label>
+
+    <label>
+        <input type="checkbox" id="showWireframe" checked>
+        Show parabolic wireframe
+    </label>
+
+
+    <hr>
+
+    <strong>Parabolic Surface</strong>
+
+    <label>
+        Focal parameter
+        <span class="value" id="fValue">2.0</span>
+    </label>
+
+    <input
+        type="range"
+        id="fSlider"
+        min="0.5"
+        max="5"
+        step="0.1"
+        value="2"
+    >
+
+    <label>
+        Radius
+        <span class="value" id="rValue">4.0</span>
+    </label>
+
+    <input
+        type="range"
+        id="rSlider"
+        min="1"
+        max="7"
+        step="0.1"
+        value="4"
+    >
+
+    <label>
+        Vertex Z
+        <span class="value" id="zValue">-2.0</span>
+    </label>
+
+    <input
+        type="range"
+        id="zSlider"
+        min="-5"
+        max="3"
+        step="0.1"
+        value="-2"
+    >
+
+
+    <hr>
+
+    <strong>Eta Carinae Orientation</strong>
+
+    <label>
+        Rotation X
+        <span class="value" id="rotXValue">0°</span>
+    </label>
+
+    <input
+        type="range"
+        id="rotX"
+        min="-180"
+        max="180"
+        step="1"
+        value="0"
+    >
+
+    <label>
+        Rotation Y
+        <span class="value" id="rotYValue">0°</span>
+    </label>
+
+    <input
+        type="range"
+        id="rotY"
+        min="-180"
+        max="180"
+        step="1"
+        value="0"
+    >
+
+    <label>
+        Rotation Z
+        <span class="value" id="rotZValue">0°</span>
+    </label>
+
+    <input
+        type="range"
+        id="rotZ"
+        min="-180"
+        max="180"
+        step="1"
+        value="0"
+    >
+
+    <button id="resetOrientation">
+        Reset orientation
+    </button>
+
+    <hr>
+
+    <strong>Camera</strong><br>
+
+    <button id="resetCamera">
+        Reset camera
+    </button>
+
+</div>
+
+
+<script type="module">
+
+import * as THREE from 'three';
+
+import { OrbitControls } from
+    'three/addons/controls/OrbitControls.js';
+
+import { OBJLoader } from
+    'three/addons/loaders/OBJLoader.js';
+
+
+// ==================================================
+// 1. SCENE
+// ==================================================
+
+const scene = new THREE.Scene();
+
+scene.background = new THREE.Color(0x101827);
+
+
+// ==================================================
+// 2. CAMERA
+// ==================================================
+
+const camera = new THREE.PerspectiveCamera(
+    45,
+    window.innerWidth / window.innerHeight,
+    0.01,
+    1000
+);
+
+const initialCameraPosition = new THREE.Vector3(
+    8, 6, 12
+);
+
+camera.position.copy(initialCameraPosition);
+
+
+// ==================================================
+// 3. RENDERER
+// ==================================================
+
+const renderer = new THREE.WebGLRenderer({
+    antialias: true
+});
+
+renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+);
+
+renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio, 2)
+);
+
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+document.body.appendChild(renderer.domElement);
+
+
+// ==================================================
+// 4. ORBIT CONTROLS
+// ==================================================
+
+const controls = new OrbitControls(
+    camera,
+    renderer.domElement
+);
+
+controls.enableDamping = true;
+controls.dampingFactor = 0.05;
+
+controls.target.set(0, 0, 0);
+
+
+// ==================================================
+// 5. LIGHTING
+// ==================================================
+
+scene.add(
+    new THREE.AmbientLight(0xffffff, 1.5)
+);
+
+const directionalLight = new THREE.DirectionalLight(
+    0xffffff,
+    2.5
+);
+
+directionalLight.position.set(5, 8, 10);
+
+scene.add(directionalLight);
+
+
+// ==================================================
+// 6. COORDINATE SYSTEM
+// ==================================================
+
+// X = red
+// Y = green
+// Z = blue
+// +Z = toward Earth
+
+const axes = new THREE.AxesHelper(6);
+
+scene.add(axes);
+
+
+// XY plane grid
+
+const grid = new THREE.GridHelper(
+    14,
+    14,
+    0x667788,
+    0x334455
+);
+
+grid.rotation.x = Math.PI / 2;
+
+scene.add(grid);
+
+
+// ==================================================
+// 7. CENTRAL STAR
+// ==================================================
+
+const starGeometry = new THREE.SphereGeometry(
+    0.09,
+    32,
+    32
+);
+
+const starMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffff00
+});
+
+const star = new THREE.Mesh(
+    starGeometry,
+    starMaterial
+);
+
+scene.add(star);
+
+
+// ==================================================
+// 8. EARTH OBSERVER
+// ==================================================
+
+const earthGeometry = new THREE.SphereGeometry(
+    0.18,
+    32,
+    32
+);
+
+const earthMaterial = new THREE.MeshBasicMaterial({
+    color: 0x3399ff
+});
+
+const earth = new THREE.Mesh(
+    earthGeometry,
+    earthMaterial
+);
+
+earth.position.set(0, 0, 10);
+
+scene.add(earth);
+
+
+// Earth label
+
+function createLabel(text, position) {
+
+    const canvas = document.createElement('canvas');
+
+    canvas.width = 512;
+    canvas.height = 128;
+
+    const ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = 'white';
+    ctx.font = '40px Arial';
+
+    ctx.fillText(text, 10, 70);
+
+    const texture = new THREE.CanvasTexture(canvas);
+
+    const material = new THREE.SpriteMaterial({
+        map: texture,
+        transparent: true
+    });
+
+    const sprite = new THREE.Sprite(material);
+
+    sprite.position.copy(position);
+
+    sprite.scale.set(2.5, 0.6, 1);
+
+    scene.add(sprite);
+
+    return sprite;
+
+}
+
+createLabel(
+    'Earth (+Z)',
+    new THREE.Vector3(0, 0.5, 10)
+);
+
+
+// Observer line
+
+const observerGeometry = new THREE.BufferGeometry()
+    .setFromPoints([
+
+        new THREE.Vector3(0, 0, 0),
+
+        new THREE.Vector3(0, 0, 10)
+
+    ]);
+
+const observerLine = new THREE.Line(
+    observerGeometry,
+    new THREE.LineDashedMaterial({
+
+        color: 0x3399ff,
+
+        dashSize: 0.2,
+
+        gapSize: 0.12
+
+    })
+);
+
+observerLine.computeLineDistances();
+
+scene.add(observerLine);
+
+
+// ==================================================
+// 9. ETA CARINAE MODEL
+// ==================================================
+
+// Fixed parent group.
+// Rotations are applied to this group.
+
+const modelGroup = new THREE.Group();
+
+scene.add(modelGroup);
+
+
+// Child group containing the OBJ mesh.
+
+const modelRotationGroup = new THREE.Group();
+
+modelGroup.add(modelRotationGroup);
+
+
+let modelSize = 6;
+
+let modelMaxDimension = null;
+
+let etaModel = null;
+
+
+// Load OBJ
+
+const loader = new OBJLoader();
+
+loader.load(
+
+    './eta_carinae.obj',
+
+    function(object) {
+
+        console.log('ESO OBJ model loaded:', object);
+
+
+        // Original bounding box
+
+        const box = new THREE.Box3().setFromObject(object);
+
+        const center = new THREE.Vector3();
+
+        const size = new THREE.Vector3();
+
+        box.getCenter(center);
+
+        box.getSize(size);
+
+
+        console.log('Original center:', center);
+
+        console.log('Original size:', size);
+
+
+        // Center the OBJ before scaling so its geometric center remains at
+        // the scene origin at every size setting.
+        object.position.sub(center);
+
+        // Normalize model dimensions
+
+        modelMaxDimension = Math.max(
+            size.x,
+            size.y,
+            size.z
+        );
+
+        const scale = modelSize / modelMaxDimension;
+
+        const sizedModel = new THREE.Group();
+
+        sizedModel.scale.setScalar(scale);
+
+        sizedModel.add(object);
+
+
+        // Apply materials
+
+        object.traverse(function(child) {
+
+            if (child.isMesh) {
+
+                child.material = new THREE.MeshStandardMaterial({
+
+                    color: 0xd8b58a,
+
+                    roughness: 0.8,
+
+                    metalness: 0.0,
+
+                    side: THREE.DoubleSide
+
+                });
+
+            }
+
+        });
+
+
+        // Put model into rotation group
+
+        modelRotationGroup.add(sizedModel);
+
+        etaModel = sizedModel;
+
+        document.getElementById('status').textContent =
+            'ESO model loaded successfully';
+
+
+    },
+
+    function(xhr) {
+
+        if (xhr.total > 0) {
+
+            const percent = (
+                xhr.loaded / xhr.total * 100
+            ).toFixed(1);
+
+            document.getElementById('status').textContent =
+                'Loading model: ' + percent + '%';
+
+        }
+
+    },
+
+    function(error) {
+
+        console.error('OBJ loading error:', error);
+
+        document.getElementById('status').textContent =
+            'OBJ loading failed. Check filename and path.';
+
+    }
+
+);
+
+
+document.getElementById('modelSizeSlider').addEventListener(
+    'input',
+    function() {
+
+        modelSize = parseFloat(this.value);
+
+        document.getElementById('modelSizeValue').textContent =
+            modelSize.toFixed(1);
+
+        // Scale the model around its centered origin. This also works if
+        // the slider is moved before the OBJ finishes loading.
+        if (etaModel && modelMaxDimension) {
+
+            etaModel.scale.setScalar(modelSize / modelMaxDimension);
+
+        }
+
+    }
+);
+
+
+// ==================================================
+// 10. PARABOLIC SURFACE
+// ==================================================
+
+// Equation:
+//
+// z = z0 + (x² + y²)/(4f)
+//
+// Opens toward +Z.
+
+let focalParameter = 2.0;
+
+let parabolaRadius = 4.0;
+
+let vertexZ = -2.0;
+
+const parabolaSegments = 120;
+
+let parabolaMesh = null;
+
+let parabolaWire = null;
+
+
+function createParabola() {
+
+    const positions = [];
+
+    const indices = [];
+
+    const segments = parabolaSegments;
+
+    const f = focalParameter;
+
+    const radius = parabolaRadius;
+
+    const z0 = vertexZ;
+
+
+    // Generate surface vertices
+
+    for (let i = 0; i <= segments; i++) {
+
+        const r = radius * i / segments;
+
+        for (let j = 0; j <= segments; j++) {
+
+            const theta = 2 * Math.PI * j / segments;
+
+            const x = r * Math.cos(theta);
+
+            const y = r * Math.sin(theta);
+
+            const z = z0 + (
+                x * x + y * y
+            ) / (4 * f);
+
+            positions.push(x, y, z);
+
+        }
+
+    }
+
+
+    // Generate triangular faces
+
+    for (let i = 0; i < segments; i++) {
+
+        for (let j = 0; j < segments; j++) {
+
+            const a = i * (segments + 1) + j;
+
+            const b = a + segments + 1;
+
+            indices.push(a, b, a + 1);
+
+            indices.push(b, b + 1, a + 1);
+
+        }
+
+    }
+
+
+    // Geometry
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+
+        'position',
+
+        new THREE.Float32BufferAttribute(
+            positions,
+            3
+        )
+
+    );
+
+    geometry.setIndex(indices);
+
+    geometry.computeVertexNormals();
+
+
+    // Transparent surface
+
+    const material = new THREE.MeshPhongMaterial({
+
+        color: 0x24a8ff,
+
+        transparent: true,
+
+        opacity: 0.28,
+
+        side: THREE.DoubleSide,
+
+        depthWrite: false
+
+    });
+
+
+    const mesh = new THREE.Mesh(
+        geometry,
+        material
+    );
+
+
+    // Wireframe
+
+    const wireGeometry = new THREE.WireframeGeometry(
+        geometry
+    );
+
+    const wireMaterial = new THREE.LineBasicMaterial({
+
+        color: 0x66ccff,
+
+        transparent: true,
+
+        opacity: 0.65
+
+    });
+
+    const wire = new THREE.LineSegments(
+        wireGeometry,
+        wireMaterial
+    );
+
+
+    return {
+        mesh,
+        wire
+    };
+
+}
+
+
+// ==================================================
+// 11. UPDATE PARABOLA
+// ==================================================
+
+function updateParabola() {
+
+    if (parabolaMesh) {
+
+        scene.remove(parabolaMesh);
+
+        parabolaMesh.geometry.dispose();
+
+        parabolaMesh.material.dispose();
+
+    }
+
+    if (parabolaWire) {
+
+        scene.remove(parabolaWire);
+
+        parabolaWire.geometry.dispose();
+
+        parabolaWire.material.dispose();
+
+    }
+
+
+    const result = createParabola();
+
+    parabolaMesh = result.mesh;
+
+    parabolaWire = result.wire;
+
+
+    scene.add(parabolaMesh);
+
+    scene.add(parabolaWire);
+
+
+    parabolaMesh.visible =
+        document.getElementById('showParabola').checked;
+
+    parabolaWire.visible =
+        document.getElementById('showWireframe').checked;
+
+}
+
+updateParabola();
+
+
+// ==================================================
+// 12. PARABOLA CONTROLS
+// ==================================================
+
+document.getElementById('fSlider').addEventListener(
+    'input',
+    function() {
+
+        focalParameter = parseFloat(this.value);
+
+        document.getElementById('fValue').textContent =
+            focalParameter.toFixed(1);
+
+        updateParabola();
+
+    }
+);
+
+
+document.getElementById('rSlider').addEventListener(
+    'input',
+    function() {
+
+        parabolaRadius = parseFloat(this.value);
+
+        document.getElementById('rValue').textContent =
+            parabolaRadius.toFixed(1);
+
+        updateParabola();
+
+    }
+);
+
+
+document.getElementById('zSlider').addEventListener(
+    'input',
+    function() {
+
+        vertexZ = parseFloat(this.value);
+
+        document.getElementById('zValue').textContent =
+            vertexZ.toFixed(1);
+
+        updateParabola();
+
+    }
+);
+
+
+// ==================================================
+// 13. MODEL VISIBILITY
+// ==================================================
+
+document.getElementById('showModel').addEventListener(
+    'change',
+    function() {
+
+        modelGroup.visible = this.checked;
+
+    }
+);
+
+
+document.getElementById('showParabola').addEventListener(
+    'change',
+    function() {
+
+        parabolaMesh.visible = this.checked;
+
+    }
+);
+
+
+document.getElementById('showWireframe').addEventListener(
+    'change',
+    function() {
+
+        parabolaWire.visible = this.checked;
+
+    }
+);
+
+
+// ==================================================
+// 14. ETA CARINAE ORIENTATION CONTROLS
+// ==================================================
+
+const rotX = document.getElementById('rotX');
+
+const rotY = document.getElementById('rotY');
+
+const rotZ = document.getElementById('rotZ');
+
+
+function updateModelOrientation() {
+
+    const x = THREE.MathUtils.degToRad(
+        parseFloat(rotX.value)
+    );
+
+    const y = THREE.MathUtils.degToRad(
+        parseFloat(rotY.value)
+    );
+
+    const z = THREE.MathUtils.degToRad(
+        parseFloat(rotZ.value)
+    );
+
+
+    // Euler rotation order
+
+    modelGroup.rotation.order = 'XYZ';
+
+    modelGroup.rotation.set(x, y, z);
+
+
+    // Display angles
+
+    document.getElementById('rotXValue').textContent =
+        rotX.value + '°';
+
+    document.getElementById('rotYValue').textContent =
+        rotY.value + '°';
+
+    document.getElementById('rotZValue').textContent =
+        rotZ.value + '°';
+
+}
+
+
+rotX.addEventListener(
+    'input',
+    updateModelOrientation
+);
+
+rotY.addEventListener(
+    'input',
+    updateModelOrientation
+);
+
+rotZ.addEventListener(
+    'input',
+    updateModelOrientation
+);
+
+
+// Reset orientation
+
+document.getElementById('resetOrientation')
+    .addEventListener('click', function() {
+
+        rotX.value = 0;
+
+        rotY.value = 0;
+
+        rotZ.value = 0;
+
+        updateModelOrientation();
+
+    });
+
+updateModelOrientation();
+
+
+// ==================================================
+// 15. RESET CAMERA
+// ==================================================
+
+document.getElementById('resetCamera')
+    .addEventListener('click', function() {
+
+        camera.position.copy(initialCameraPosition);
+
+        controls.target.set(0, 0, 0);
+
+        controls.update();
+
+    });
+
+
+// ==================================================
+// 16. ANIMATION
+// ==================================================
+
+function animate() {
+
+    requestAnimationFrame(animate);
+
+    controls.update();
+
+    renderer.render(scene, camera);
+
+}
+
+animate();
+
+
+// ==================================================
+// 17. WINDOW RESIZE
+// ==================================================
+
+window.addEventListener('resize', function() {
+
+    camera.aspect =
+        window.innerWidth / window.innerHeight;
+
+    camera.updateProjectionMatrix();
+
+    renderer.setSize(
+        window.innerWidth,
+        window.innerHeight
+    );
+
+});
+
+</script>
+
+</body>
+</html>
