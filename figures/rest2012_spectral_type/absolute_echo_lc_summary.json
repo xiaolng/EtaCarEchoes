@@ -1,0 +1,22 @@
+{
+  "distance_pc": 2300.0,
+  "mu_true": 11.808639180087965,
+  "A_V_LOS": 1.4,
+  "ebv_echo": 0.909,
+  "rv_echo": 4.8,
+  "delay_yr_1845": 166.28,
+  "mu_eff": 31.076173797354684,
+  "mu_eff_scatter": 0.4691164321735338,
+  "n_cal_epochs": 80,
+  "echo_V_at_cal_median": 17.36712432178036,
+  "hist_Mv_at_cal_median": -13.740932781991415,
+  "M_griz": "m_dered - mu_eff",
+  "echo_smear_sigma_days": 138.70920829180443,
+  "echo_smear_fwhm_days": 326.6601855271994,
+  "echo_smear_sigma_lo": 130.0,
+  "echo_smear_sigma_hi": 145.0,
+  "echo_smear_notebook_sigma_days": 252.0492989118793,
+  "echo_smear_model_dt_days": 2.520492989118793,
+  "echo_smear_rest2012_fwhm_days": 75.0,
+  "echo_smear_note": "Adopted \u03c3 from empirical hist\u2297G\u2192echo fit (see echo_kernel_fit_summary.json). Notebook illustrative \u03c3\u2248252 d; Rest+2012 typical FWHM ~25\u2013120 d."
+}

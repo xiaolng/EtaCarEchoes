@@ -1,0 +1,40 @@
+{
+  "sigma_adopted_days": 138.70920829180443,
+  "sigma_adopted_lo": 130.0,
+  "sigma_adopted_hi": 145.0,
+  "fwhm_adopted_days": 326.6601855271994,
+  "adopted_from": "peak_aligned_convolution_fit",
+  "tau_align_days": 1754.6999999999753,
+  "tau_align_years": 4.80410677618063,
+  "delay_yr_nominal": 166.28,
+  "effective_delay_yr": 171.08410677618062,
+  "sigma_hist_peak_days": 32.00447398893914,
+  "sigma_hist_peak_err": 73.32276987770463,
+  "sigma_echo_peak_days": 136.77010330165808,
+  "sigma_echo_peak_err": 1.5047070947090222,
+  "sigma_quad_days": 132.9728348266575,
+  "sigma_quad_err": 17.715374409931467,
+  "fwhm_quad_days": 313.1510260167784,
+  "bootstrap": null,
+  "sigma_convfit_days": 138.70920829180443,
+  "sigma_convfit_68": [
+    138.70920829180443,
+    140.0
+  ],
+  "sigma_convfit_99": [
+    130.0,
+    145.0
+  ],
+  "chi2_convfit": 5191.0190155722685,
+  "n_convfit_epochs": 731,
+  "notebook_sigma_days": 252.0492989118793,
+  "rest2012_typical_sigma_days": [
+    10.615711252653927,
+    50.955414012738856
+  ],
+  "rest2012_typical_fwhm_days": [
+    25.0,
+    120.0
+  ],
+  "notes": "Adopted \u03c3 from peak-aligned forward convolution (hist Visual flux \u2297 G_\u03c3 \u2192 echo V) within \u00b12 yr of the aligned peak. Echo r/V max aligns to the historical 1845 Visual peak with \u03c4\u2248+4.8 yr relative to the nominal 166.28 yr delay (effective delay \u2248171.1 yr). Peak-width quadrature (\u03c3_k=\u221a(\u03c3_e\u00b2\u2212\u03c3_h\u00b2)) gives a consistent ~133 d."
+}
